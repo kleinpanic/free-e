@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# bc prints '.' decimals; make bash's printf parse them the same way in any locale
+export LC_NUMERIC=C
 
 ###############################################################################
 #                             free.sh v1.0                                    #
@@ -40,7 +42,7 @@ Usage: $0 [options]
   -g, --gibi           display in GiB
       --si             use SI units (powers of 1000)
   -h, --human          human-readable (auto scale: K/M/G/T)
-  -t, --total          show “Total:” line
+  -t, --total          show "Total:" line
   -s, --seconds SEC    repeat every SEC seconds
   -v, --vm_stat [1|2]  pretty-print vm_stat:
                          1 → grouped counters only
@@ -59,9 +61,9 @@ while [[ $# -gt 0 ]]; do
     --si)          use_si=true; shift ;;
     -h|--human)    human=true; shift ;;
     -t|--total)    show_total=true; shift ;;
-    -s|--seconds)  [[ $2 =~ ^[0-9]+(\.[0-9]+)?$ ]] || usage
+    -s|--seconds)  [[ ${2:-} =~ ^[0-9]+(\.[0-9]+)?$ ]] || usage
                    interval="$2"; shift 2 ;;
-    -v|--vm_stat)  [[ $2 =~ ^[12]$ ]] || usage
+    -v|--vm_stat)  [[ ${2:-} =~ ^[12]$ ]] || usage
                    vm_level="$2"; shift 2 ;;
     *)             usage ;;
   esac
@@ -80,8 +82,9 @@ fi
 
 # ──────── 5) Human-readable helper ────────────────────────────────────────────
 human_fmt(){
-  local bytes=$1
-  local Ti=$((1024**4)) Gi=$((1024**3)) Mi=$((1024**2)) Ki=1024
+  local bytes=$1 base=1024
+  $use_si && base=1000
+  local Ti=$((base**4)) Gi=$((base**3)) Mi=$((base**2)) Ki=$base
   if   (( bytes >= Ti )); then printf "%.1fT" "$(bc -l <<<"$bytes/$Ti")"
   elif (( bytes >= Gi )); then printf "%.1fG" "$(bc -l <<<"$bytes/$Gi")"
   elif (( bytes >= Mi )); then printf "%.1fM" "$(bc -l <<<"$bytes/$Mi")"
@@ -95,13 +98,22 @@ format(){
   else        printf "%d" $(( b/divider )); fi
 }
 
+# vm_stat counts pages in its own page size (printed in its header); use that,
+# falling back to hw.pagesize, so counts and page size always match.
+vm_page_size(){
+  local ps
+  ps=$(sed -n 's/.*page size of \([0-9][0-9]*\) bytes.*/\1/p' <<<"$1")
+  [[ -n $ps ]] || ps=$(sysctl -n hw.pagesize)
+  echo "$ps"
+}
+
 # ──────── 6) free-style display ───────────────────────────────────────────────
 display_free(){
   # RAM
   local page_size total_bytes vm_output
-  page_size=$(sysctl -n hw.pagesize)
   total_bytes=$(sysctl -n hw.memsize)
   vm_output=$(vm_stat)
+  page_size=$(vm_page_size "$vm_output")
 
   # helper: last field, strip dot
   get_val(){
@@ -126,7 +138,7 @@ display_free(){
   # swap: parse t,u,f with lowercase and print via awk
   local swap_raw swap_total_f swap_used_f swap_free_f
   swap_raw=$(sysctl -n vm.swapusage)
-  read swap_total_f swap_used_f swap_free_f < <(
+  read -r swap_total_f swap_used_f swap_free_f < <(
     awk '{
       for(i=1;i<NF;i++){
         if($i=="total" && $(i+1)=="=") t=$(i+2)
@@ -177,8 +189,8 @@ display_free(){
 # ──────── 7) pretty vm_stat ──────────────────────────────────────────────────
 display_vmstat(){
   local lvl=$1 page_size vm_output entries name val idx
-  page_size=$(sysctl -n hw.pagesize)
   vm_output=$(vm_stat)
+  page_size=$(vm_page_size "$vm_output")
 
   # split into lines
   IFS=$'\n' read -r -d '' -a entries < <(printf "%s\n" "$vm_output" | tail -n +2 && printf '\0')
@@ -187,6 +199,7 @@ display_vmstat(){
   declare -a names values
   for line in "${entries[@]}"; do
     name=${line%%:*}
+    name=${name//\"/}   # vm_stat quotes some keys, e.g. "Translation faults"
     val=${line##* }
     val=${val%.}
     names+=("$name"); values+=("$val")
@@ -232,7 +245,7 @@ display_vmstat(){
 
   if (( lvl==2 )); then
     echo
-    printf "Summary (MiB via free):\n"
+    printf "Summary (free):\n"
     display_free
     echo
     printf "Legend:\n%s\n" \
@@ -245,7 +258,8 @@ display_vmstat(){
 # ──────── 8) main ────────────────────────────────────────────────────────────
 main(){
   display_free
-  (( vm_level>0 )) && display_vmstat "$vm_level"
+  # an if (not `&&`) so main returns 0 under `set -e` when -v is not given
+  if (( vm_level>0 )); then display_vmstat "$vm_level"; fi
 }
 
 if [[ -n "$interval" ]]; then
