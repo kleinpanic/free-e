@@ -12,7 +12,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: bash -n
         run: bash -n free.sh install.sh
       - name: shellcheck
@@ -26,7 +26,7 @@ jobs:
     # free.sh reads vm_stat/sysctl, so it only runs on macOS
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run free.sh with every option (system bash 3.2 and PATH bash)
         run: |
           set -e
