@@ -11,8 +11,9 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: bash -n
         run: bash -n free.sh install.sh
       - name: shellcheck
@@ -25,8 +26,9 @@ jobs:
   run-macos:
     # free.sh reads vm_stat/sysctl, so it only runs on macOS
     runs-on: macos-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Run free.sh with every option (system bash 3.2 and PATH bash)
         run: |
           set -e
