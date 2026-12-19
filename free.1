@@ -1,99 +1,122 @@
-.\" Manpage for free — macOS memory and swap usage reporter
+.\" Manpage for free \(em macOS memory and swap usage reporter
 .\" Contact: nthompson93@gmail.com
-.TH free 1 "May 11, 2025" "v1.0" "User Commands"
+.TH FREE 1 "May 11, 2025" "free-e v1.0" "User Commands"
 .SH NAME
 free \- display amount of free and used memory in the system (macOS)
 .SH SYNOPSIS
 .B free
-[\fIOPTION\fR]...
+.RI [ OPTION ]...
 .SH DESCRIPTION
-\fIfree\fR is a clone of the Linux
-.I free(1)
-utility, reimplemented for macOS.  It gathers virtual memory statistics via
-.I vm_stat(8)
-and swap usage via
-.I sysctl(8)
-, then converts and aggregates them into the familiar columns:
-
-.IP
+.B free
+is a clone of the Linux
+.BR free (1)
+utility, reimplemented for macOS.
+It gathers virtual memory statistics via
+.BR vm_stat (1)
+and memory and swap sizes via
+.BR sysctl (8),
+then converts and aggregates them into the familiar columns:
 .TP
-\fItotal\fR
+.B total
 Total installed physical RAM.
-.IP
 .TP
-\fIused\fR
+.B used
 Memory in use (active + inactive + wired + compressed).
-.IP
 .TP
-\fIfree\fR
+.B free
 Unused memory (free + speculative).
-.IP
 .TP
-\fIshared\fR
+.B shared
 Memory used by shared objects (always 0; not exposed by macOS).
-.IP
 .TP
-\fIbuff/cache\fR
+.B buff/cache
 File-backed + purgeable pages.
-.IP
 .TP
-\fIavailable\fR
+.B available
 Estimate of memory available for new applications (free + buff/cache).
-
-Swap statistics are presented in a separate “Swap:” line.  Optionally a “Total:” line sums memory + swap.
-
-.SH OPTIONS
-.IP \fB-b\fR, \fB--bytes\fR
-Display all fields in bytes.
-.IP \fB-k\fR, \fB--kibi\fR
-Display all fields in kibibytes (KiB).  This is the default.
-.IP \fB-m\fR, \fB--mebi\fR
-Display all fields in mebibytes (MiB).
-.IP \fB-g\fR, \fB--gibi\fR
-Display all fields in gibibytes (GiB).
-.IP \fB--si\fR
-Use powers of 1000 (KB/MB/GB) instead of 1024.
-.IP \fB-h\fR, \fB--human\fR
-Human-readable output: auto-scale values and append unit suffix (K/M/G/T).
-.IP \fB-t\fR, \fB--total\fR
-Show a “Total:” line that sums memory and swap.
-.IP \fB-s\fR, \fB--seconds \fISEC\fR
-Repeat display every \fISEC\fR seconds (floating-point allowed).
-.IP \fB-v\fR \fB1\fR, \fB--vm_stat\fR \fB1\fR
-Pretty-print raw
-.I vm_stat(8)
-counters in categories (Memory Pages, Fault Counters, Page I/O) with page counts and MiB columns.
-.IP \fB-v\fR \fB2\fR, \fB--vm_stat\fR \fB2\fR
-Level 1 output plus a summary (via free-style aggregation) and a legend explaining each metric.
-
-.SH EXAMPLES
-Display memory in MiB with human-readable suffix:
 .PP
+Swap statistics are presented in a separate
+.RB \(lq Swap: \(rq
+line.
+Optionally a
+.RB \(lq Total: \(rq
+line sums memory + swap.
+.SH OPTIONS
+.TP
+.BR \-b ", " \-\-bytes
+Display all fields in bytes.
+.TP
+.BR \-k ", " \-\-kibi
+Display all fields in kibibytes (KiB).
+This is the default.
+.TP
+.BR \-m ", " \-\-mebi
+Display all fields in mebibytes (MiB).
+.TP
+.BR \-g ", " \-\-gibi
+Display all fields in gibibytes (GiB).
+.TP
+.B \-\-si
+Use powers of 1000 (KB/MB/GB) instead of 1024.
+Also applies to
+.BR \-h .
+.TP
+.BR \-h ", " \-\-human
+Human-readable output: auto-scale values and append a unit suffix (B/K/M/G/T).
+.TP
+.BR \-t ", " \-\-total
+Show a
+.RB \(lq Total: \(rq
+line that sums memory and swap.
+.TP
+.BR \-s ", " \-\-seconds " \fISEC\fR"
+Repeat the display every
+.I SEC
+seconds (decimals allowed) until interrupted.
+.TP
+.BR "\-v 1" ", " "\-\-vm_stat 1"
+After the normal output, pretty-print raw
+.BR vm_stat (1)
+counters in categories (Memory Pages, Fault Counters, Page I/O) with page
+counts and MiB columns.
+.TP
+.BR "\-v 2" ", " "\-\-vm_stat 2"
+Level 1 output plus a summary (the free-style table again) and a legend
+explaining each category.
+.SH EXAMPLES
+Display memory in human-readable units:
+.PP
+.RS
 .nf
-  free -m -h
+free \-h
 .fi
-
+.RE
+.PP
 Repeat every 2 seconds, show totals, and include detailed vm_stat info:
 .PP
+.RS
 .nf
-  free -s 2 -t -v 2
+free \-s 2 \-t \-v 2
 .fi
-
+.RE
 .SH EXIT STATUS
-Returns 0 on success; non-zero if a dependency (such as \fIbc\fR or \fIvm_stat\fR) is missing or an internal error occurs.
-
-.SH ENVIRONMENT
-The \fIDISPLAY\fR environment variable is ignored; \fIfree\fR uses native macOS APIs.
-
+Returns 0 on success.
+Returns 1 if a required command (such as
+.B bc
+or
+.BR vm_stat )
+is missing, or if an option is unknown or missing its argument (the usage
+text is printed).
 .SH FILES
-.B /usr/local/bin/free
-Installed executable (or \fI$(brew --prefix)/bin/free\fR if Homebrew is used).
-
+.TP
+.I /usr/local/bin/free
+Installed executable (or
+.I $(brew \-\-prefix)/bin/free
+if Homebrew is used).
 .SH AUTHOR
 Written by Nick Thompson <nthompson93@gmail.com> as version 1.0.
-
 .SH SEE ALSO
-.BR free (1) “Linux free command”,
-.BR vm_stat (8),
-.BR sysctl (8).
-
+.BR free (1)
+on Linux,
+.BR vm_stat (1),
+.BR sysctl (8)

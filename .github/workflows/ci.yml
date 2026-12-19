@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: bash -n
+        run: bash -n free.sh install.sh
+      - name: shellcheck
+        run: shellcheck free.sh install.sh
+      - name: man page lint
+        run: |
+          out=$(groff -man -z -w all free.1 2>&1)
+          if [ -n "$out" ]; then echo "$out"; exit 1; fi
+
+  run-macos:
+    # free.sh reads vm_stat/sysctl, so it only runs on macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run free.sh with every option (system bash 3.2 and PATH bash)
+        run: |
+          set -e
+          for sh in /bin/bash bash; do
+            for args in "" "-b" "-k" "-m" "-g" "-h" "--si" "-h --si" "-t" "-m -t" "-v 1" "-v 2"; do
+              echo "== $sh free.sh $args"
+              # shellcheck disable=SC2086  # word-split args on purpose
+              out=$("$sh" ./free.sh $args)
+              echo "$out"
+              grep -q '^Mem:' <<<"$out"
+              grep -q '^Swap:' <<<"$out"
+            done
+          done
+          ./free.sh -v 1 | grep -q '^Translation faults'
+      - name: Bad options print usage and exit 1
+        run: |
+          for args in "--nope" "-s" "-s abc" "-v" "-v 3"; do
+            # shellcheck disable=SC2086
+            if ./free.sh $args >/dev/null 2>&1; then echo "'$args' should fail"; exit 1; fi
+          done
+      - name: -s keeps repeating
+        run: |
+          ./free.sh -s 0.5 > out.txt &
+          pid=$!
+          sleep 3
+          kill "$pid"
+          n=$(grep -c '^Mem:' out.txt)
+          echo "iterations: $n"
+          [ "$n" -ge 3 ]
+      - name: install.sh
+        run: |
+          ./install.sh
+          free -t
+          man -w free

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Run from the repo directory so the relative source paths below resolve
+cd "$(dirname "$0")"
+
 # Source filenames
 SRC_SCRIPT="free.sh"
 INST_NAME="free"
@@ -32,23 +35,21 @@ install_dir() {
 install_dir "$BIN_DIR"
 install_dir "$MAN_DIR"
 
-# Determine if sudo is needed for file operations
+# Copy with the given mode, using sudo only if the target dir isn't writable
 copy_with_perm() {
-  local src=$1 dst=$2
+  local src=$1 dst=$2 mode=$3
   if [[ -w "$(dirname "$dst")" ]]; then
-    cp "$src" "$dst"
-    chmod 755 "$dst"
+    install -m "$mode" "$src" "$dst"
   else
-    sudo cp "$src" "$dst"
-    sudo chmod 755 "$dst"
+    sudo install -m "$mode" "$src" "$dst"
   fi
 }
 
 echo "Installing executable → $BIN_DIR/$INST_NAME"
-copy_with_perm "$SRC_SCRIPT" "$BIN_DIR/$INST_NAME"
+copy_with_perm "$SRC_SCRIPT" "$BIN_DIR/$INST_NAME" 755
 
 echo "Installing manpage    → $MAN_DIR/$MANPAGE_NAME"
-copy_with_perm "$MANPAGE_SRC" "$MAN_DIR/$MANPAGE_NAME"
+copy_with_perm "$MANPAGE_SRC" "$MAN_DIR/$MANPAGE_NAME" 644
 
 echo
 echo "✅ Installation complete!"

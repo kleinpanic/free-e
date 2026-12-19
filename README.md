@@ -1,79 +1,53 @@
-# free
+# free-e
 
-`free` is a drop-in clone of the Linux [`free(1)`](https://man7.org/linux/man-pages/man1/free.1.html) utility, reimplemented for macOS. It aggregates native Mach VM statistics (`vm_stat`) and swap usage (`sysctl -n vm.swapusage`) into the familiar columns:
+[![CI](https://github.com/kleinpanic/free-e/actions/workflows/ci.yml/badge.svg)](https://github.com/kleinpanic/free-e/actions/workflows/ci.yml)
 
-- **total**: total installed physical RAM  
-- **used**: memory in use (active + inactive + wired + compressed)  
-- **free**: unused memory (free + speculative)  
-- **shared**: (always 0; not exposed by macOS)  
-- **buff/cache**: file-backed + purgeable pages  
-- **available**: estimate of memory available for new apps (free + buff/cache)  
-- **Swap:** total/used/free swap on disk  
-- **Total:** (optional) sum of RAM + swap
+`free` is a clone of the Linux [`free(1)`](https://man7.org/linux/man-pages/man1/free.1.html) utility, reimplemented for macOS as a single Bash script. It reads the Mach VM counters from `vm_stat` plus `sysctl` (`hw.memsize`, `vm.swapusage`) and prints them in the familiar columns:
 
-It also supports a “pretty” dump of the raw `vm_stat` counters in table form, plus an optional legend and summary.
+- **total**: total installed physical RAM
+- **used**: memory in use (active + inactive + wired + compressed)
+- **free**: unused memory (free + speculative)
+- **shared**: always 0 (not exposed by macOS)
+- **buff/cache**: file-backed + purgeable pages
+- **available**: estimate of memory available for new apps (free + buff/cache)
+- **Swap:** total/used/free swap
+- **Total:** (optional) RAM + swap
 
----
+It can also print a "pretty" table of the raw `vm_stat` counters, with an optional summary and legend.
 
-## Features
-
-- Reports RAM & Swap like Linux `free`  
-- Supports the most-popular `free` flags:
-  - `-b, --bytes`  
-  - `-k, --kibi` (default)  
-  - `-m, --mebi`  
-  - `-g, --gibi`  
-  - `--si` (powers of 1000)  
-  - `-h, --human` (auto-scale + unit suffix)  
-  - `-t, --total` (show “Total:” line)  
-  - `-s, --seconds N` (refresh every N seconds)  
-- `-v 1`, `--vm_stat 1`: pretty-print raw VM counters in categories  
-- `-v 2`, `--vm_stat 2`: level 1 + summary + legend  
+macOS only: it needs `vm_stat` and macOS `sysctl` keys, so it won't run on Linux (which has the real `free` anyway).
 
 ---
 
 ## Requirements
 
-- **macOS**  
-- **Bash** (with `set -euo pipefail` support)  
-- Built-ins: `vm_stat`, `sysctl`, `awk`, `sed`, `printf`  
-- **bc** (shipped with macOS)  
+- **macOS**
+- **Bash** (the system `/bin/bash` 3.2 works)
+- `vm_stat`, `sysctl`, `awk`, `sed`, `bc` (all ship with macOS)
 
 ---
 
 ## Installation
 
-Clone the repo and run the installer:
-
 ```sh
 git clone https://github.com/kleinpanic/free-e.git
-cd macOS-free
-chmod +x install.sh free.sh
+cd free-e
 ./install.sh
-````
-
-This will:
-
-1. Detect your Homebrew prefix (e.g. `/opt/homebrew/bin`) or fall back to `/usr/local/bin`.
-2. Copy & rename `free.sh` → `free` into `$(brew --prefix)/bin` (or `/usr/local/bin`).
-3. `chmod 755` the installed executable.
-
-You can then invoke:
-
-```sh
-free [options]
 ```
 
----
+`install.sh`:
 
-## Manual Installation
+1. Uses your Homebrew prefix (`brew --prefix`, e.g. `/opt/homebrew`) if Homebrew is installed, otherwise `/usr/local`.
+2. Installs `free.sh` as `<prefix>/bin/free` (mode 755).
+3. Installs the man page as `<prefix>/share/man/man1/free.1` (mode 644), so `man free` works.
 
-If you prefer not to use the installer, simply:
+It only uses `sudo` when the target directory isn't writable by you.
+
+### Manual installation
 
 ```sh
-chmod +x free.sh
-sudo cp free.sh /usr/local/bin/free
-sudo chmod 755 /usr/local/bin/free
+sudo install -m 755 free.sh /usr/local/bin/free
+sudo install -m 644 free.1 /usr/local/share/man/man1/free.1
 ```
 
 ---
@@ -82,73 +56,93 @@ sudo chmod 755 /usr/local/bin/free
 
 ```txt
 Usage: free [options]
-  -b, --bytes        display in bytes
-  -k, --kibi         display in kibibytes (KiB; default)
-  -m, --mebi         display in mebibytes (MiB)
-  -g, --gibi         display in gibibytes (GiB)
-      --si           use SI units (powers of 1000)
-  -h, --human        human-readable (auto scale with suffix: K/M/G/T)
-  -t, --total        show “Total:” line
-  -s, --seconds SEC  repeat every SEC seconds
-  -v, --vm_stat N    pretty-print vm_stat:
-                       1 → grouped counters only
-                       2 → + summary + legend
+  -b, --bytes          display in bytes
+  -k, --kibi           display in KiB (default)
+  -m, --mebi           display in MiB
+  -g, --gibi           display in GiB
+      --si             use SI units (powers of 1000)
+  -h, --human          human-readable (auto scale: K/M/G/T)
+  -t, --total          show "Total:" line
+  -s, --seconds SEC    repeat every SEC seconds
+  -v, --vm_stat [1|2]  pretty-print vm_stat:
+                         1 → grouped counters only
+                         2 → + summary + legend
 ```
+
+- `-h` overrides `-b/-k/-m/-g`; with `--si` it scales by 1000 instead of 1024.
+- `-s` accepts decimals (`-s 0.5`) and runs until you press Ctrl-C.
+- An unknown option, or `-s`/`-v` without a valid value, prints the usage and exits 1.
+- There is no `--help`; any bad option shows the usage.
 
 ---
 
 ## Examples
 
-* **Basic (KiB default):**
+Basic (KiB default):
 
-  ```sh
-  $ free
-               total       used       free     shared  buff/cache   available
-  Mem:         8192       7400       3000        0       1792        3200
-  Swap:        1024         80       944
-  ```
+```sh
+$ free
+             total       used       free     shared   buff/cache    available
+Mem:      16777216   13440000     272000          0      3328000      3600000
+Swap:      2097152    1049088    1048064
+```
 
-* **Human-readable MiB:**
+Human-readable:
 
-  ```sh
-  $ free -m -h
-               total       used       free     shared  buff/cache   available
-  Mem:          8.0G       7.2G     1.1G        0B       1.7G        3.1G
-  Swap:         1.0G      80.0M     0.9G
-  ```
+```sh
+$ free -h
+             total       used       free     shared   buff/cache    available
+Mem:         16.0G      12.8G     265.6M         0B         3.2G         3.4G
+Swap:         2.0G       1.0G    1023.5M
+```
 
-* **Show totals & repeat every 2s:**
+MiB with a totals line:
 
-  ```sh
-  $ free -s 2 -t
-  ```
+```sh
+$ free -m -t
+             total       used       free     shared   buff/cache    available
+Mem:         16384      13125        265          0         3250         3515
+Swap:         2048       1024       1023
+Total:       18432      14149       1289
+```
 
-* **Pretty `vm_stat` dump (brief):**
+Totals, refreshed every 2 seconds:
 
-  ```sh
-  $ free -v 1
+```sh
+$ free -s 2 -t
+```
 
-  VM_STAT (page size: 4096 bytes)
-  ────────────────────────────────────────────────────────────────
+Pretty `vm_stat` dump (printed after the normal table):
 
-  Memory Pages:
-  Metric                             Pages       MiB
-  Pages free                         69380       271
-  Pages active                      507430      1986
-  …
+```sh
+$ free -v 1
+...
+VM_STAT (page size: 16384 bytes)
+────────────────────────────────────────────────────────────
 
-  Fault Counters:
-  …
+Memory Pages:
+Metric                                Pages        MiB
+Pages free                            12000        187
+Pages active                         300000       4687
+…
 
-  Page I/O:
-  …
-  ```
+Fault Counters:
+…
 
-* **Full `vm_stat` + summary + legend:**
+Page I/O:
+…
+```
 
-  ```sh
-  $ free -v 2
-  ```
+`free -v 2` adds the summary table again and a short legend.
+
+(Numbers above are illustrative.)
+
+---
+
+## Notes
+
+- `used`, `free` and `buff/cache` are computed from separate `vm_stat` counters, and file-backed pages are also part of active/inactive, so the columns don't sum exactly to `total` the way they do on Linux.
+- Page counts are converted using the page size `vm_stat` reports in its header (16 KiB on Apple Silicon), falling back to `sysctl hw.pagesize`.
 
 ---
 
@@ -156,15 +150,11 @@ Usage: free [options]
 
 1. Fork the repo
 2. Create a feature branch: `git checkout -b feature/…`
-3. Commit your changes & tests
+3. Make sure `shellcheck free.sh install.sh` is clean (CI checks this, lints the man page, and runs `free.sh` on macOS)
 4. Submit a pull request
-
-Please follow POSIX-style Bash and include tests/examples for any new features.
 
 ---
 
 ## License
 
-[MIT License](LICENSE) © 2025 Kleinpanic
-
-
+[MIT License](LICENSE) © 2025 kleinpanic
